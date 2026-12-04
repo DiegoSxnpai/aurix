@@ -729,6 +729,15 @@ def _handle_agent(
     )
 
 
+def _format_tool_event(name: str, data: dict) -> str:
+    """One named SSE event in the web client's tool-call contract."""
+    import json as _json
+
+    if name == "tool_call_start" and not isinstance(data.get("arguments"), str):
+        data["arguments"] = _json.dumps(data.get("arguments"), default=str)
+    return f"event: {name}\ndata: {_json.dumps(data, default=str)}\n\n"
+
+
 async def _handle_agent_stream(
     agent,
     model: str,
@@ -749,6 +758,12 @@ async def _handle_agent_stream(
 
     Requests that explicitly supply OpenAI ``tools`` continue to use
     ``_handle_stream_tools`` so their raw tool-call deltas are preserved.
+
+    While the agent runs, its own tool calls are streamed as named SSE events
+    (``tool_call_start`` / ``tool_call_end``), so clients can show what is
+    executing. Only events published inside this request's run scope are
+    forwarded: tools run by other requests or background agents on the same
+    bus never appear in this stream.
     """
     chunk_id = f"chatcmpl-{uuid.uuid4().hex[:12]}"
     query_text = ""
@@ -765,16 +780,70 @@ async def _handle_agent_stream(
         )
         yield f"data: {first_chunk.model_dump_json()}\n\n"
 
+        run_id = uuid.uuid4().hex
+        events: asyncio.Queue = asyncio.Queue()
+        loop = asyncio.get_running_loop()
+        subscriptions = []
+        if bus is not None:
+            from openjarvis.core.events import EventType
+            from openjarvis.core.run_scope import current_run
+
+            def _forward(name):
+                def _cb(event):
+                    if current_run() == run_id:
+                        loop.call_soon_threadsafe(
+                            events.put_nowait, (name, dict(event.data))
+                        )
+
+                return _cb
+
+            for event_type, name in (
+                (EventType.TOOL_CALL_START, "tool_call_start"),
+                (EventType.TOOL_CALL_END, "tool_call_end"),
+            ):
+                cb = _forward(name)
+                bus.subscribe(event_type, cb)
+                subscriptions.append((event_type, cb))
+
+        from openjarvis.core.run_scope import enter_run, exit_run
+
+        # The task copies the context when it is created, so the agent thread
+        # (and tool threads that use submit_in_scope) see this run id.
+        token = enter_run(run_id)
         try:
-            response = await asyncio.to_thread(
-                _handle_agent,
-                agent,
-                model,
-                req,
-                complexity_info,
-                trace_store=trace_store,
-                bus=bus,
+            agent_task = asyncio.ensure_future(
+                asyncio.to_thread(
+                    _handle_agent,
+                    agent,
+                    model,
+                    req,
+                    complexity_info,
+                    trace_store=trace_store,
+                    bus=bus,
+                )
             )
+        finally:
+            exit_run(token)
+
+        try:
+            while True:
+                getter = asyncio.ensure_future(events.get())
+                done, _ = await asyncio.wait(
+                    {getter, agent_task}, return_when=asyncio.FIRST_COMPLETED
+                )
+                if getter in done:
+                    yield _format_tool_event(*getter.result())
+                    continue
+                getter.cancel()
+                while not events.empty():
+                    yield _format_tool_event(*events.get_nowait())
+                break
+        finally:
+            for event_type, cb in subscriptions:
+                bus.unsubscribe(event_type, cb)
+
+        try:
+            response = agent_task.result()
         except Exception as exc:
             logging.getLogger("openjarvis.server").error(
                 "Agent stream error: %s",

@@ -21,6 +21,7 @@ from typing import Any, Callable, List, Optional
 from openjarvis.agents._stubs import AgentContext, AgentResult, ToolUsingAgent
 from openjarvis.core.events import EventBus
 from openjarvis.core.registry import AgentRegistry
+from openjarvis.core.run_scope import submit_in_scope
 from openjarvis.core.types import Message, Role, ToolCall, ToolResult
 from openjarvis.engine._stubs import InferenceEngine
 from openjarvis.tools._stubs import BaseTool
@@ -523,8 +524,11 @@ class OrchestratorAgent(ToolUsingAgent):
                     with concurrent.futures.ThreadPoolExecutor(
                         max_workers=len(approved_calls),
                     ) as pool:
+                        # submit_in_scope keeps the request's run id, so the
+                        # chat stream can forward these tools' events.
                         futures = {
-                            pool.submit(_exec_tool, tc): tc for tc in approved_calls
+                            submit_in_scope(pool, _exec_tool, tc): tc
+                            for tc in approved_calls
                         }
                         for future in concurrent.futures.as_completed(futures):
                             tc_orig = futures[future]
