@@ -1,16 +1,16 @@
 name: J.A.R.V.I.S. build
 
-# Tests every push to the `jarvis` branch and builds the Windows installer.
-# The installer downloads its Python backend from this repository's `jarvis`
+# Tests every push to `main` and builds the Windows installer.
+# The installer downloads its Python backend from this repository's `main`
 # branch on first launch (see JARVIS_REPO_URL below), so UI and backend match.
 #
 # All `run:` steps use static commands; nothing interpolates `github.event.*`.
 
 on:
   push:
-    branches: [jarvis]
+    branches: [main]
   pull_request:
-    branches: [jarvis]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -123,7 +123,7 @@ jobs:
       # Baked into the desktop app at compile time: where it downloads the
       # backend on first launch (into %USERPROFILE%\JARVIS).
       JARVIS_REPO_URL: https://github.com/${{ github.repository }}.git
-      JARVIS_REPO_BRANCH: jarvis
+      JARVIS_REPO_BRANCH: main
     steps:
       - uses: actions/checkout@v7
 

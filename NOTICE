@@ -1,0 +1,8 @@
+AURIX
+Copyright 2026 Diego
+
+This product is a derivative of OpenJarvis
+(https://github.com/open-jarvis/OpenJarvis), imported unmodified at upstream
+commit aa0faf8d in this repository's first commit and modified afterwards.
+OpenJarvis is licensed under the Apache License, Version 2.0 (see LICENSE).
+The original OpenJarvis README is kept at docs/OPENJARVIS_README.md.
