@@ -220,8 +220,8 @@ not from AURIX:
   bridge.
 - 1 needs `npm install` for the WhatsApp bridge, which fails here.
 
-GitHub CI builds the Rust extension, and on the last pushed commit it passed
-the full suite on Linux.
+GitHub CI builds the Rust extension, and with it the full suite passed on
+Linux for the Milestone 1 commit.
 
 During this run, two tests showed that the new persona had dropped an
 upstream safeguard (issue #540): the explicit statement that the assistant is
@@ -238,9 +238,10 @@ GitHub refuses to start that job:
 > The job was not started because your account is locked due to a billing
 > issue.
 
-On the last pushed commit the other jobs ran and passed: frontend tests and
-build, the backend suite on Linux with the Rust extension, and the backend
-tests on Windows. Only the installer job was refused.
+On the Milestone 1 commit (`9e336594`) the other jobs still ran and passed:
+frontend tests and build, the backend suite on Linux with the Rust extension,
+and the backend tests on Windows. Only the installer job was refused. For the
+Milestone 2 commit GitHub refused every job, so CI has not checked it yet.
 
 So far the AURIX interface has been verified in Chromium against the real
 backend, and it is deployed to the Pi. The Windows desktop app with this
