@@ -13,6 +13,7 @@ import {
 } from '../../lib/chat-telemetry';
 import { MicButton } from './MicButton';
 import { useSpeech } from '../../hooks/useSpeech';
+import { useJarvisStore } from '../../jarvis/state';
 import type {
   ChatMessage,
   MessageTelemetry,
@@ -351,6 +352,7 @@ export function InputArea() {
               message: `Deep Research error: ${msg}`,
             });
             toast.error(msg, { duration: 8000 });
+            useJarvisStore.getState().reportError(msg, 'chat');
           } else if (ev.type === 'done') {
             if (ev.usage) {
               usage = {
@@ -468,6 +470,12 @@ export function InputArea() {
           timestamp: Date.now(), level: 'error', category: 'chat',
           message: `Stream error: ${errMsg}`,
         });
+        useJarvisStore
+          .getState()
+          .reportError(
+            err instanceof TypeError ? 'Could not reach the assistant backend' : errMsg,
+            'chat',
+          );
       }
       // If we tore out mid-research, make sure the live System panel
       // numbers don't get stuck on the last sample.
@@ -600,7 +608,7 @@ export function InputArea() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={selectedModel ? 'Message OpenJarvis...' : 'Pick a model first (⌘K)...'}
+          placeholder={selectedModel ? 'Message J.A.R.V.I.S.' : 'Pick a model first (⌘K)...'}
           rows={1}
           className="flex-1 bg-transparent outline-none resize-none text-sm leading-relaxed"
           style={{ color: 'var(--color-text)', maxHeight: '200px' }}

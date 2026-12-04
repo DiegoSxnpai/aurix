@@ -284,9 +284,46 @@ fn resolve_bin(name: &str) -> String {
     name.to_string()
 }
 
-/// Find the OpenJarvis project root (contains pyproject.toml).
+/// Where the desktop app downloads its Python backend from on first launch.
+///
+/// Release builds set `JARVIS_REPO_URL` / `JARVIS_REPO_BRANCH` at compile time
+/// (the J.A.R.V.I.S. CI bakes in its own fork and the `jarvis` branch), so the
+/// installed app runs the backend that matches its UI. A local build without
+/// them falls back to upstream OpenJarvis, as before.
+const BACKEND_REPO_URL: &str = match option_env!("JARVIS_REPO_URL") {
+    Some(url) => url,
+    None => "https://github.com/open-jarvis/OpenJarvis.git",
+};
+const BACKEND_REPO_BRANCH: &str = match option_env!("JARVIS_REPO_BRANCH") {
+    Some(branch) => branch,
+    None => "main",
+};
+/// True when the build names its backend repository. Such a build must not
+/// attach to an unrelated OpenJarvis checkout it happens to find in the home
+/// folder: that backend lacks the endpoints this UI relies on.
+const BACKEND_PINNED: bool = option_env!("JARVIS_REPO_URL").is_some();
+/// Folder in the home directory that the backend is cloned into. Kept apart
+/// from `~/OpenJarvis` so an existing upstream checkout is never reused or
+/// overwritten.
+const BACKEND_DIR_NAME: &str = "JARVIS";
+
+/// `git` arguments for the first-launch download of the backend.
+fn backend_clone_args(target: &str) -> Vec<String> {
+    vec![
+        "clone".into(),
+        "--depth".into(),
+        "1".into(),
+        "--branch".into(),
+        BACKEND_REPO_BRANCH.into(),
+        BACKEND_REPO_URL.into(),
+        target.into(),
+    ]
+}
+
+/// Find the backend project root (contains pyproject.toml).
 /// Checks OPENJARVIS_ROOT env var, the checkout beside the executable,
-/// then walks up from the executable before probing common clone locations.
+/// then `~/JARVIS`, then (only for builds that do not pin a backend
+/// repository) common OpenJarvis clone locations.
 fn find_project_root() -> Option<std::path::PathBuf> {
     // 1. Explicit env var override
     if let Ok(root) = std::env::var("OPENJARVIS_ROOT") {
@@ -304,8 +341,17 @@ fn find_project_root() -> Option<std::path::PathBuf> {
         }
     }
 
-    // 3. Fallback: well-known direct paths
+    // 3. The folder this app clones its backend into.
     let home = home_dir();
+    let own_checkout = std::path::PathBuf::from(&home).join(BACKEND_DIR_NAME);
+    if own_checkout.join("pyproject.toml").exists() {
+        return Some(own_checkout);
+    }
+    if BACKEND_PINNED {
+        return None;
+    }
+
+    // 4. Fallback: well-known direct paths
     let direct = [
         format!("{home}/OpenJarvis"),
         format!("{home}/projects/hazy/OpenJarvis"),
@@ -327,7 +373,7 @@ fn find_project_root() -> Option<std::path::PathBuf> {
         }
     }
 
-    // 4. Shallow scan: look for OpenJarvis one level inside common parent dirs.
+    // 5. Shallow scan: look for OpenJarvis one level inside common parent dirs.
     //    This catches clones like ~/Documents/my-stuff/OpenJarvis without
     //    needing to enumerate every possible intermediate folder.
     let scan_parents = [
@@ -1296,14 +1342,14 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
             return;
         }
 
-        let target_path = std::path::PathBuf::from(home_dir()).join("OpenJarvis");
+        let target_path = std::path::PathBuf::from(home_dir()).join(BACKEND_DIR_NAME);
         let clone_target = target_path.display().to_string();
 
         // If the directory exists but is not a valid project, don't overwrite
         if target_path.exists() && !target_path.join("pyproject.toml").exists() {
             let mut s = status.lock().await;
             s.error = Some(format!(
-                "{} exists but is not a valid OpenJarvis project. \
+                "{} exists but does not contain the assistant backend. \
                  Remove it and relaunch, or set OPENJARVIS_ROOT to the correct path.",
                 clone_target,
             ));
@@ -1312,18 +1358,12 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
 
         {
             let mut s = status.lock().await;
-            s.detail = "Downloading OpenJarvis (first launch)...".into();
+            s.detail = "Downloading the assistant backend (first launch)...".into();
         }
 
         let mut clone_cmd = tokio::process::Command::new(&git_bin);
         clone_cmd
-            .args([
-                "clone",
-                "--depth",
-                "1",
-                "https://github.com/open-jarvis/OpenJarvis.git",
-                &clone_target,
-            ])
+            .args(backend_clone_args(&clone_target))
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::piped());
         prepare_subprocess_for_appimage(&mut clone_cmd);
@@ -1338,9 +1378,11 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                     let stderr = String::from_utf8_lossy(&output.stderr);
                     let mut s = status.lock().await;
                     s.error = Some(format!(
-                        "Failed to download OpenJarvis: {}. \
-                         Clone manually: git clone https://github.com/open-jarvis/OpenJarvis.git {}",
+                        "Failed to download the assistant backend: {}. \
+                         Clone it manually: git clone --branch {} {} {}",
                         stderr.trim(),
+                        BACKEND_REPO_BRANCH,
+                        BACKEND_REPO_URL,
                         clone_target,
                     ));
                     return;
@@ -1348,9 +1390,9 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                 Err(e) => {
                     let mut s = status.lock().await;
                     s.error = Some(format!(
-                        "Failed to download OpenJarvis: {}. \
-                         Clone manually: git clone https://github.com/open-jarvis/OpenJarvis.git {}",
-                        e, clone_target,
+                        "Failed to download the assistant backend: {}. \
+                         Clone it manually: git clone --branch {} {} {}",
+                        e, BACKEND_REPO_BRANCH, BACKEND_REPO_URL, clone_target,
                     ));
                     return;
                 }
@@ -3399,7 +3441,7 @@ pub fn run() {
             let health = MenuItemBuilder::with_id("health", "Health: starting...")
                 .enabled(false)
                 .build(app)?;
-            let quit = MenuItemBuilder::with_id("quit", "Quit OpenJarvis").build(app)?;
+            let quit = MenuItemBuilder::with_id("quit", "Quit J.A.R.V.I.S.").build(app)?;
 
             let menu = MenuBuilder::new(app)
                 .item(&show)
@@ -3411,7 +3453,7 @@ pub fn run() {
 
             let _tray = TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("OpenJarvis")
+                .tooltip("J.A.R.V.I.S.")
                 .menu(&menu)
                 .on_menu_event(move |app, event| match event.id().as_ref() {
                     "show" => {
@@ -3581,6 +3623,18 @@ mod tests {
             std::process::id(),
             nonce
         ))
+    }
+
+    #[test]
+    fn backend_clone_downloads_one_branch_into_the_target() {
+        let args = backend_clone_args("/home/me/JARVIS");
+        assert_eq!(&args[..3], ["clone", "--depth", "1"]);
+        let branch_at = args.iter().position(|a| a == "--branch").unwrap();
+        assert_eq!(args[branch_at + 1], BACKEND_REPO_BRANCH);
+        assert!(!BACKEND_REPO_BRANCH.is_empty());
+        assert!(BACKEND_REPO_URL.starts_with("https://"));
+        assert_eq!(args[args.len() - 2], BACKEND_REPO_URL);
+        assert_eq!(args.last().unwrap(), "/home/me/JARVIS");
     }
 
     #[test]

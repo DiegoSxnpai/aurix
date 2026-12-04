@@ -7,24 +7,16 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import App from './App';
 import { initApiBase } from './lib/api';
 import { initAnalytics } from './lib/analytics';
+import '@fontsource/michroma/400.css';
+import '@fontsource/chakra-petch/400.css';
+import '@fontsource/chakra-petch/500.css';
+import '@fontsource/chakra-petch/600.css';
 import './index.css';
+import './jarvis/theme.css';
 
-function applyTheme() {
-  try {
-    const raw = localStorage.getItem('openjarvis-settings');
-    const settings = raw ? JSON.parse(raw) : {};
-    const theme = settings.theme || 'system';
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark');
-      document.documentElement.classList.remove('light');
-    } else if (theme === 'light') {
-      document.documentElement.classList.add('light');
-      document.documentElement.classList.remove('dark');
-    }
-  } catch { /* use system default */ }
-}
-
-applyTheme();
+// J.A.R.V.I.S. has a single dark look (see docs/jarvis/03-visual-identity.md).
+document.documentElement.classList.remove('light');
+document.documentElement.classList.add('dark');
 
 // Fetch the API base URL from the Tauri backend before rendering.
 // This ensures JARVIS_PORT is defined in one place (the Rust backend).

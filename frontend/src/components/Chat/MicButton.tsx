@@ -35,13 +35,16 @@ export function MicButton({ state, onClick, disabled, reason }: MicButtonProps) 
       <button
         onClick={onClick}
         disabled={isInactive}
+        aria-label={state === 'recording' ? 'Stop recording' : state === 'transcribing' ? 'Transcribing' : 'Voice input'}
+        aria-pressed={state === 'recording'}
         className="p-2 rounded-xl transition-all shrink-0"
         style={{
+          // Recording is the listening state, not a fault: use the accent.
           background: state === 'recording'
-            ? 'var(--color-error)'
+            ? 'var(--color-accent)'
             : 'transparent',
           color: state === 'recording'
-            ? 'white'
+            ? 'var(--color-on-accent)'
             : isInactive
               ? 'var(--color-text-tertiary)'
               : 'var(--color-text-secondary)',

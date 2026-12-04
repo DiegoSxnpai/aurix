@@ -43,6 +43,9 @@ export default defineConfig({
     }),
   ],
   build: {
+    // Never inline fonts as data: URLs. The server's and the desktop app's
+    // Content-Security-Policy allow fonts only from 'self'.
+    assetsInlineLimit: (filePath: string) => (/\.(woff2?|ttf|otf)$/.test(filePath) ? false : undefined),
     outDir: '../src/openjarvis/server/static',
     emptyOutDir: true,
     // Preserve the Vite 6 browser baseline for existing desktop webviews.

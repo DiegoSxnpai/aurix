@@ -1,21 +1,47 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { transcribeAudio, fetchSpeechHealth } from '../lib/api';
+import { useJarvisStore } from '../jarvis/state';
 
 export type SpeechState = 'idle' | 'recording' | 'transcribing';
 
 export function useSpeech() {
-  const [state, setState] = useState<SpeechState>('idle');
-  const [error, setError] = useState<string | null>(null);
+  const [state, setLocalState] = useState<SpeechState>('idle');
+  const [error, setLocalError] = useState<string | null>(null);
   const [available, setAvailable] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
+
+  // The HUD core follows the microphone: publish every phase (and the live
+  // stream while recording) to the shared signal store.
+  const setState = useCallback((phase: SpeechState, stream?: MediaStream | null) => {
+    setLocalState(phase);
+    useJarvisStore.getState().setSpeech(phase, stream);
+  }, []);
+  const setError = useCallback((message: string | null) => {
+    setLocalError(message);
+    if (message) useJarvisStore.getState().reportError(message, 'speech');
+  }, []);
 
   // Check if speech backend is available on mount
   useEffect(() => {
     fetchSpeechHealth()
       .then((health) => setAvailable(health.available))
       .catch(() => setAvailable(false));
+  }, []);
+
+  // Never leave the microphone open when the input unmounts mid-recording.
+  useEffect(() => {
+    return () => {
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state === 'recording') {
+        recorder.onstop = null;
+        recorder.stop();
+      }
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      if (useJarvisStore.getState().speech !== 'idle') useJarvisStore.getState().setSpeech('idle');
+    };
   }, []);
 
   const startRecording = useCallback(async (): Promise<void> => {
@@ -27,7 +53,9 @@ export function useSpeech() {
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
       streamRef.current = stream;
 
       const recorder = new MediaRecorder(stream);
@@ -39,12 +67,12 @@ export function useSpeech() {
 
       recorder.start();
       mediaRecorderRef.current = recorder;
-      setState('recording');
-    } catch (err) {
+      setState('recording', stream);
+    } catch {
       setError('Microphone access denied');
       setState('idle');
     }
-  }, []);
+  }, [setError, setState]);
 
   const stopRecording = useCallback(async (): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -78,7 +106,7 @@ export function useSpeech() {
 
       recorder.stop();
     });
-  }, []);
+  }, [setError, setState]);
 
   return {
     state,

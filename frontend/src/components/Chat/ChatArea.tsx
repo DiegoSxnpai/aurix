@@ -16,7 +16,8 @@ function getGreeting(): string {
   return 'Good evening';
 }
 
-export function ChatArea() {
+export function ChatArea({ variant = 'default' }: { variant?: 'default' | 'hud' } = {}) {
+  const hud = variant === 'hud';
   const activeId = useAppStore((s) => s.activeId);
   const messages = useAppStore((s) => s.messages);
   const streamState = useAppStore((s) => s.streamState);
@@ -92,10 +93,11 @@ export function ChatArea() {
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
   useEffect(() => {
+    if (hud) return; // the HUD has no data-sources banner
     listConnectors()
       .then((list) => setHasConnectedSources(list.some((c) => c.connected)))
       .catch(() => setHasConnectedSources(null));
-  }, []);
+  }, [hud]);
 
   useEffect(() => {
     // Sending a message always pins the view to the bottom, even if the
@@ -133,9 +135,9 @@ export function ChatArea() {
   const PanelIcon = systemPanelOpen ? PanelRightClose : PanelRightOpen;
 
   return (
-    <div className="flex flex-col h-full">
+    <div className={hud ? `flex flex-col min-h-0 ${isEmpty ? '' : 'flex-1'}` : 'flex flex-col h-full'}>
       {/* Toggle bar */}
-      <div className="flex items-center justify-end px-3 py-1.5 shrink-0">
+      {!hud && <div className="flex items-center justify-end px-3 py-1.5 shrink-0">
         <button
           onClick={toggleSystemPanel}
           className="p-1.5 rounded-md transition-colors cursor-pointer"
@@ -144,10 +146,10 @@ export function ChatArea() {
         >
           <PanelIcon size={16} />
         </button>
-      </div>
+      </div>}
 
       {/* Data sources banner */}
-      {hasConnectedSources === false && !bannerDismissed && (
+      {!hud && hasConnectedSources === false && !bannerDismissed && (
         <div
           className="mx-4 mb-2 flex items-center gap-3 px-4 py-3 rounded-lg text-sm shrink-0"
           style={{
@@ -178,7 +180,7 @@ export function ChatArea() {
       <div
         ref={listRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto"
+        className={hud && isEmpty ? 'hidden' : 'flex-1 overflow-y-auto jv-transcript'}
       >
         {isEmpty ? (
           <div className="flex flex-col items-center justify-center h-full px-4">

@@ -36,6 +36,14 @@ let controller: AbortController | null = null;
 let token = 0;
 let healthProbe: Promise<void> | null = null;
 
+/**
+ * The element that is playing the current utterance, if any. The HUD reads
+ * its output level from here; it never controls playback.
+ */
+export function getPlayingAudio(): HTMLAudioElement | null {
+  return audio;
+}
+
 /** Only a stream ending in the active conversation may trigger autoplay. */
 export function shouldAutoplayFinishedReply(
   previousStreamingConversationId: string | null,

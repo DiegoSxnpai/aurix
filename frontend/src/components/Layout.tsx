@@ -1,17 +1,25 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router';
-import { ApprovalBell } from './ApprovalBell';
 import { Sidebar } from './Sidebar/Sidebar';
 import { SystemPulse } from './SystemPulse';
 import { useAppStore } from '../lib/store';
 import { checkHealth } from '../lib/api';
+import { TitleBar } from '../jarvis/TitleBar';
+import { useJarvisStore } from '../jarvis/state';
+import { useJarvisBridge } from '../jarvis/useCore';
 
 export function Layout() {
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
   const [apiReachable, setApiReachable] = useState<boolean | null>(null);
 
+  useJarvisBridge();
+
   useEffect(() => {
-    const check = () => checkHealth().then(setApiReachable);
+    const check = () =>
+      checkHealth().then((ok) => {
+        setApiReachable(ok);
+        useJarvisStore.getState().setOnline(ok);
+      });
     check();
     const interval = setInterval(check, 30000);
     const onFocus = () => check();
@@ -25,10 +33,10 @@ export function Layout() {
   const navigate = useNavigate();
 
   return (
-    <div className="flex flex-col h-full w-full overflow-hidden relative" style={{ paddingTop: '3px' }}>
+    <div className="flex flex-col h-full w-full overflow-hidden relative">
       <div className="hud-backdrop" aria-hidden="true" />
       <SystemPulse apiReachable={apiReachable} />
-      <ApprovalBell />
+      <TitleBar />
 
       {/* Health check banner */}
       {apiReachable === false && (
@@ -44,7 +52,7 @@ export function Layout() {
             className="w-1.5 h-1.5 rounded-full shrink-0"
             style={{ background: 'var(--color-error)' }}
           />
-          <span>Cannot reach OpenJarvis backend</span>
+          <span>Cannot reach the assistant backend</span>
           <button
             onClick={() => navigate('/settings')}
             className="text-sm underline cursor-pointer ml-auto shrink-0"

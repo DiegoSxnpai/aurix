@@ -3,6 +3,14 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 type UpdateState = 'idle' | 'available' | 'downloading' | 'ready' | 'error';
 
 const CHECK_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
+
+/**
+ * Self-update is off in the J.A.R.V.I.S. build. The updater feed and signing
+ * key in tauri.conf.json belong to upstream OpenJarvis: following them would
+ * replace this app with OpenJarvis. It comes back once this fork publishes
+ * its own signed releases (see docs/jarvis/02-architecture-and-roadmap.md, M7).
+ */
+export const SELF_UPDATE_AVAILABLE = false;
 const DISABLED_KEY = 'oj-auto-update-disabled';
 
 export function isAutoUpdateDisabled(): boolean {
@@ -32,7 +40,7 @@ export function UpdateChecker() {
   const updateRef = useRef<any>(null);
 
   const checkForUpdate = useCallback(async () => {
-    if (isAutoUpdateDisabled()) return;
+    if (!SELF_UPDATE_AVAILABLE || isAutoUpdateDisabled()) return;
     try {
       const { check } = await import('@tauri-apps/plugin-updater');
       const update = await check();
@@ -51,7 +59,7 @@ export function UpdateChecker() {
     if (typeof window === 'undefined' || !(window as any).__TAURI_INTERNALS__) {
       return;
     }
-    if (isAutoUpdateDisabled()) return;
+    if (!SELF_UPDATE_AVAILABLE || isAutoUpdateDisabled()) return;
 
     // Local dev escape hatch: skip the auto-update poll if explicitly
     // disabled. Vite exposes any ``VITE_``-prefixed env var on

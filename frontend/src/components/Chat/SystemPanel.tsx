@@ -34,7 +34,8 @@ const CLOUD_PRICING = [
   { name: 'Gemini 3.1 Pro', input: 2.00, output: 12.00, primary: false },
 ];
 
-export function SystemPanel() {
+export function SystemPanel({ variant = 'default' }: { variant?: 'default' | 'hud' } = {}) {
+  const hud = variant === 'hud';
   const savings = useAppStore((s) => s.savings);
   const toggleSystemPanel = useAppStore((s) => s.toggleSystemPanel);
   const optInEnabled = useAppStore((s) => s.optInEnabled);
@@ -78,12 +79,16 @@ export function SystemPanel() {
   return (
     <div
       className="flex flex-col h-full overflow-y-auto"
-      style={{
-        width: 280,
-        minWidth: 280,
-        background: 'var(--color-bg)',
-        borderLeft: '1px solid var(--color-border)',
-      }}
+      style={
+        hud
+          ? { minHeight: 0 }
+          : {
+              width: 280,
+              minWidth: 280,
+              background: 'var(--color-bg)',
+              borderLeft: '1px solid var(--color-border)',
+            }
+      }
     >
       {/* Header */}
       <div
@@ -91,7 +96,7 @@ export function SystemPanel() {
         style={{ borderBottom: '1px solid var(--color-border)' }}
       >
         <span className="text-xs font-semibold tracking-wide uppercase" style={{ color: 'var(--color-text-secondary)' }}>
-          System
+          {hud ? 'Energy and cost' : 'System'}
         </span>
         <button
           onClick={toggleSystemPanel}
