@@ -6,26 +6,18 @@ import { BrowserRouter } from 'react-router';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import App from './App';
 import { initApiBase } from './lib/api';
-import { initAnalytics } from './lib/analytics';
-import '@fontsource/michroma/400.css';
-import '@fontsource/chakra-petch/400.css';
-import '@fontsource/chakra-petch/500.css';
-import '@fontsource/chakra-petch/600.css';
+import '@fontsource-variable/sora';
 import './index.css';
-import './jarvis/theme.css';
+import './aurix/theme.css';
 
-// J.A.R.V.I.S. has a single dark look (see docs/jarvis/03-visual-identity.md).
+// AURIX has a single dark look (see docs/aurix/01-architecture-and-redesign-plan.md).
 document.documentElement.classList.remove('light');
 document.documentElement.classList.add('dark');
 
-// Fetch the API base URL from the Tauri backend before rendering.
-// This ensures JARVIS_PORT is defined in one place (the Rust backend).
-// In non-Tauri environments this is a no-op.
+// Fetch the API base URL from the Tauri backend before rendering, so the
+// backend port is defined in one place (the Rust shell). Outside Tauri this
+// is a no-op.
 initApiBase().finally(() => {
-  // Kick off analytics init in the background — it's never awaited so
-  // a slow/failed identity fetch never delays UI render.
-  void initAnalytics();
-
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ErrorBoundary>

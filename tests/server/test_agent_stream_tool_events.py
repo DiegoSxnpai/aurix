@@ -1,6 +1,6 @@
 """The streaming chat path reports the agent's own tool calls while it runs.
 
-Clients (the J.A.R.V.I.S. HUD's "executing" state, the chat tool cards) learn
+Clients (the AURIX Core's "executing" state, the chat tool cards) learn
 that a tool is running from ``tool_call_start`` / ``tool_call_end`` events.
 The event bus is shared by every request and background agent, so the stream
 must forward only the events of its own run.

@@ -1,0 +1,182 @@
+name: AURIX build
+
+# Tests every push to `main` and builds the Windows installer.
+# The installer downloads its Python backend from this repository's `main`
+# branch on first launch (see AURIX_REPO_URL below), so UI and backend match.
+#
+# All `run:` steps use static commands; nothing interpolates `github.event.*`.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: aurix-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend tests and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Use the reviewed npm toolchain
+        run: npm install --global npm@11.19.0
+
+      - run: npm ci
+      - run: npm test
+      - name: Type-check and build
+        run: npm run build
+
+  backend:
+    name: Backend tests (Linux, full suite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --extra dev --extra framework-comparison --extra server --extra inference-cloud
+
+      - name: Build Rust extension
+        run: uv run maturin develop --manifest-path rust/crates/openjarvis-python/Cargo.toml
+
+      - name: Lint
+        run: |
+          uv run ruff check src/ tests/
+          uv run ruff format --check src/ tests/
+
+      - name: Run tests
+        run: uv run pytest tests/ -n auto -q --tb=short -m "not live and not cloud and not hub"
+
+  backend-windows:
+    name: Backend tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --extra dev --extra server
+
+      - name: Live system API and tool-event tests
+        shell: bash
+        run: uv run pytest tests/server/test_aurix_routes.py tests/server/test_agent_stream_tool_events.py -v
+
+      - name: Sample this machine with the real counters
+        shell: bash
+        run: |
+          uv run python - <<'PY'
+          import json, time
+          from openjarvis.telemetry.system_sampler import SystemSampler
+          s = SystemSampler()
+          s.sample()
+          time.sleep(1)
+          r = s.sample()
+          print(json.dumps({k: r[k] for k in ("platform", "cpu", "memory", "disk", "network")}, indent=2))
+          assert r["cpu"]["percent"] is not None, "no CPU reading"
+          assert r["memory"]["total"] > 0, "no memory reading"
+          assert r["disk"]["total"] and r["disk"]["path"].endswith("\\"), r["disk"]
+          assert r["network"]["recv_bps"] is not None, "no network rate"
+          PY
+
+  installer:
+    name: Windows installer
+    needs: [frontend, backend, backend-windows]
+    runs-on: windows-latest
+    env:
+      # Baked into the desktop app at compile time: where it downloads the
+      # backend on first launch (into %USERPROFILE%\AURIX).
+      AURIX_REPO_URL: https://github.com/${{ github.repository }}.git
+      AURIX_REPO_BRANCH: main
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Use the reviewed npm toolchain
+        run: npm install --global npm@11.19.0
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: 'frontend/src-tauri -> target'
+
+      - name: Download Ollama sidecar
+        shell: bash
+        run: |
+          chmod +x frontend/src-tauri/scripts/download-ollama.sh
+          frontend/src-tauri/scripts/download-ollama.sh x86_64-pc-windows-msvc
+
+      - name: Write installer config
+        shell: bash
+        run: |
+          node <<'NODE'
+          const { writeFileSync } = require('node:fs');
+          writeFileSync('frontend/src-tauri/tauri.aurix.conf.json', JSON.stringify({
+            bundle: { targets: ['nsis'], externalBin: ['binaries/ollama'] },
+          }));
+          NODE
+
+      - name: Build installer
+        working-directory: frontend
+        run: npx tauri build --bundles nsis --config src-tauri/tauri.aurix.conf.json
+
+      # Runs after the build so the embedded frontend (frontend/dist) exists.
+      - name: Rust unit tests
+        working-directory: frontend/src-tauri
+        run: cargo test --locked
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: AURIX-windows-x64-installer
+          path: frontend/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 30

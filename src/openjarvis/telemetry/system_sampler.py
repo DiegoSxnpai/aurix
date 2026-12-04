@@ -1,4 +1,4 @@
-"""Live host metrics for the J.A.R.V.I.S. interface.
+"""Live host metrics for the AURIX interface.
 
 One :class:`SystemSampler` per consumer. CPU percentages and I/O rates are
 measured between two consecutive :meth:`SystemSampler.sample` calls, so the

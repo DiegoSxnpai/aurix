@@ -36,11 +36,6 @@ export interface AgentEvent {
 
 const CONVERSATIONS_KEY = 'openjarvis-conversations';
 const SETTINGS_KEY = 'openjarvis-settings';
-const OPTIN_KEY = 'openjarvis-optin';
-const OPTIN_NAME_KEY = 'openjarvis-display-name';
-const OPTIN_EMAIL_KEY = 'openjarvis-email';
-const OPTIN_ANONID_KEY = 'openjarvis-anon-id';
-const OPTIN_SEEN_KEY = 'openjarvis-optin-seen';
 
 interface ConversationStore {
   version: 1;
@@ -110,6 +105,10 @@ interface Settings {
   voiceAutoplay: boolean;
   // IANA time zone for dates in answers; '' = this device's zone.
   timeZone: string;
+  // AURIX Core rendering: effects level, motion and the frame-rate readout.
+  effects: 'full' | 'balanced' | 'minimal';
+  motion: 'system' | 'reduced' | 'full';
+  showFrameRate: boolean;
 }
 
 function loadSettings(): Settings {
@@ -126,6 +125,9 @@ function loadSettings(): Settings {
     voiceOutputEnabled: false,
     voiceAutoplay: false,
     timeZone: '',
+    effects: 'full',
+    motion: 'system',
+    showFrameRate: false,
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -177,20 +179,13 @@ interface AppState {
   // System panel
   systemPanelOpen: boolean;
 
-  // Opt-in sharing
-  optInEnabled: boolean;
-  optInDisplayName: string;
-  optInEmail: string;
-  optInAnonId: string;
-  optInModalSeen: boolean;
-  optInModalOpen: boolean;
-
   // Actions: conversations
   loadConversations: () => void;
   importOverlayConversation: () => Promise<void>;
   createConversation: (model?: string) => string;
   selectConversation: (id: string) => void;
   deleteConversation: (id: string) => void;
+  renameConversation: (id: string, title: string) => void;
   loadMessages: (conversationId: string | null) => void;
   addMessage: (conversationId: string, message: ChatMessage) => void;
   updateLastAssistant: (
@@ -253,11 +248,6 @@ interface AppState {
   addAgentEvent: (event: AgentEvent) => void;
   clearAgentEvents: () => void;
 
-  // Actions: opt-in sharing
-  setOptIn: (enabled: boolean, displayName: string, email: string) => void;
-  setOptInModalOpen: (open: boolean) => void;
-  markOptInModalSeen: () => void;
-
   // Logs
   logEntries: LogEntry[];
   addLogEntry: (entry: LogEntry) => void;
@@ -296,12 +286,6 @@ export const useAppStore = create<AppState>((set, get) => {
     // The energy-and-cost panel replaces the HUD's activity panel when open.
     systemPanelOpen: false,
 
-    optInEnabled: localStorage.getItem(OPTIN_KEY) === 'true',
-    optInDisplayName: localStorage.getItem(OPTIN_NAME_KEY) || '',
-    optInEmail: localStorage.getItem(OPTIN_EMAIL_KEY) || '',
-    optInAnonId: localStorage.getItem(OPTIN_ANONID_KEY) || crypto.randomUUID(),
-    optInModalSeen: localStorage.getItem(OPTIN_SEEN_KEY) === 'true',
-    optInModalOpen: false,
 
     // ── Conversations ───────────────────────────────────────────────
 
@@ -326,12 +310,6 @@ export const useAppStore = create<AppState>((set, get) => {
         const existing = store.conversations[overlay.id];
         // Only update if the overlay has newer/more messages
         if (existing && existing.messages.length >= overlay.messages.length) return;
-        // Track first use of overlay for this conversation
-        if (!existing) {
-          import('../lib/analytics').then(({ track }) => {
-            track('feature_used', { feature_name: 'overlay' });
-          });
-        }
         store.conversations[overlay.id] = {
           id: overlay.id,
           title: overlay.title || 'Overlay chat',
@@ -406,6 +384,19 @@ export const useAppStore = create<AppState>((set, get) => {
         conversations: convList,
         activeId: store.activeId,
         messages: activeConv ? activeConv.messages : [],
+      });
+    },
+
+    renameConversation: (id: string, title: string) => {
+      const next = title.trim();
+      if (!next) return;
+      const store = loadConversations();
+      const conv = store.conversations[id];
+      if (!conv) return;
+      conv.title = next.slice(0, 120);
+      saveConversations(store);
+      set({
+        conversations: Object.values(store.conversations).sort((a, b) => b.updatedAt - a.updatedAt),
       });
     },
 
@@ -586,22 +577,6 @@ export const useAppStore = create<AppState>((set, get) => {
     // ── Model loading ───────────────────────────────────────────────
     modelLoading: false,
     setModelLoading: (loading) => set({ modelLoading: loading }),
-
-    // ── Opt-in sharing ──────────────────────────────────────────────
-
-    setOptIn: (enabled: boolean, displayName: string, email: string) => {
-      const anonId = get().optInAnonId;
-      localStorage.setItem(OPTIN_KEY, String(enabled));
-      localStorage.setItem(OPTIN_NAME_KEY, displayName);
-      localStorage.setItem(OPTIN_EMAIL_KEY, email);
-      localStorage.setItem(OPTIN_ANONID_KEY, anonId);
-      set({ optInEnabled: enabled, optInDisplayName: displayName, optInEmail: email });
-    },
-    setOptInModalOpen: (open: boolean) => set({ optInModalOpen: open }),
-    markOptInModalSeen: () => {
-      localStorage.setItem(OPTIN_SEEN_KEY, 'true');
-      set({ optInModalSeen: true });
-    },
   };
 });
 

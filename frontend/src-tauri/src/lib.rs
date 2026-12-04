@@ -286,26 +286,26 @@ fn resolve_bin(name: &str) -> String {
 
 /// Where the desktop app downloads its Python backend from on first launch.
 ///
-/// Release builds set `JARVIS_REPO_URL` / `JARVIS_REPO_BRANCH` at compile time
-/// (the J.A.R.V.I.S. CI bakes in its own fork and the `jarvis` branch), so the
-/// installed app runs the backend that matches its UI. A local build without
-/// them falls back to upstream OpenJarvis, as before.
-const BACKEND_REPO_URL: &str = match option_env!("JARVIS_REPO_URL") {
+/// Release builds set `AURIX_REPO_URL` / `AURIX_REPO_BRANCH` at compile time
+/// (the AURIX CI bakes in its own repository and branch), so the installed app
+/// runs the backend that matches its UI. A local build without them uses the
+/// AURIX repository's `main` branch.
+const BACKEND_REPO_URL: &str = match option_env!("AURIX_REPO_URL") {
     Some(url) => url,
-    None => "https://github.com/open-jarvis/OpenJarvis.git",
+    None => "https://github.com/DiegoSxnpai/aurix.git",
 };
-const BACKEND_REPO_BRANCH: &str = match option_env!("JARVIS_REPO_BRANCH") {
+const BACKEND_REPO_BRANCH: &str = match option_env!("AURIX_REPO_BRANCH") {
     Some(branch) => branch,
     None => "main",
 };
 /// True when the build names its backend repository. Such a build must not
 /// attach to an unrelated OpenJarvis checkout it happens to find in the home
 /// folder: that backend lacks the endpoints this UI relies on.
-const BACKEND_PINNED: bool = option_env!("JARVIS_REPO_URL").is_some();
+const BACKEND_PINNED: bool = option_env!("AURIX_REPO_URL").is_some();
 /// Folder in the home directory that the backend is cloned into. Kept apart
 /// from `~/OpenJarvis` so an existing upstream checkout is never reused or
 /// overwritten.
-const BACKEND_DIR_NAME: &str = "JARVIS";
+const BACKEND_DIR_NAME: &str = "AURIX";
 
 /// `git` arguments for the first-launch download of the backend.
 fn backend_clone_args(target: &str) -> Vec<String> {
@@ -322,7 +322,7 @@ fn backend_clone_args(target: &str) -> Vec<String> {
 
 /// Find the backend project root (contains pyproject.toml).
 /// Checks OPENJARVIS_ROOT env var, the checkout beside the executable,
-/// then `~/JARVIS`, then (only for builds that do not pin a backend
+/// then `~/AURIX`, then (only for builds that do not pin a backend
 /// repository) common OpenJarvis clone locations.
 fn find_project_root() -> Option<std::path::PathBuf> {
     // 1. Explicit env var override
@@ -550,7 +550,7 @@ impl Default for SetupStatus {
     fn default() -> Self {
         Self {
             phase: "awaiting_source".into(),
-            detail: "Choose where OpenJarvis should run models.".into(),
+            detail: "Choose where AURIX should run models.".into(),
             ollama_ready: false,
             server_ready: false,
             model_ready: false,
@@ -1468,7 +1468,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                         Ok(true) => {
                             let mut s = status.lock().await;
                             s.error = Some(format!(
-                                "An API server is already running on port {}, but OpenJarvis cannot securely apply your new inference API key to a server it did not start. Stop that server, then try setup again.",
+                                "An API server is already running on port {}, but AURIX cannot securely apply your new inference API key to a server it did not start. Stop that server, then try setup again.",
                                 JARVIS_PORT,
                             ));
                             return;
@@ -1699,7 +1699,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
         JarvisStartResult::ServiceUnavailable(body) => {
             let mut s = status.lock().await;
             s.error = Some(format!(
-                "Jarvis server is running but the inference engine is not available \
+                "The AURIX backend is running but the inference engine is not available \
                  (HTTP 503). This usually means the configured model couldn't be loaded.\n\n\
                  Check the server logs, or run 'uv run jarvis serve --port {}{}' \
                  from {} to see the engine error.\n\n\
@@ -1727,7 +1727,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
             let mut s = status.lock().await;
             s.error = Some(if stderr.is_empty() {
                 format!(
-                    "Jarvis server exited (code {}) before becoming ready.\n\n\
+                    "The AURIX backend exited (code {}) before becoming ready.\n\n\
                      No stderr output. Check that:\n\
                      1. uv is installed ({})\n\
                      2. The OpenJarvis repo is at {}\n\
@@ -1738,7 +1738,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                 )
             } else {
                 format!(
-                    "Jarvis server exited (code {}) before becoming ready.\n\nStderr:\n{}",
+                    "The AURIX backend exited (code {}) before becoming ready.\n\nStderr:\n{}",
                     code_str, stderr,
                 )
             });
@@ -1749,7 +1749,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
             let mut s = status.lock().await;
             s.error = Some(if stderr.is_empty() {
                 format!(
-                    "Jarvis server did not become ready within 10 minutes. Check that:\n\
+                    "The AURIX backend did not become ready within 10 minutes. Check that:\n\
                      1. uv is installed ({})\n\
                      2. The OpenJarvis repo is at {}\n\
                      3. Run 'uv sync' in that directory",
@@ -1758,7 +1758,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                 )
             } else {
                 format!(
-                    "Jarvis server did not become ready within 10 minutes.\n\nStderr:\n{}",
+                    "The AURIX backend did not become ready within 10 minutes.\n\nStderr:\n{}",
                     stderr,
                 )
             });
@@ -1814,7 +1814,7 @@ async fn start_backend(
 ) -> Result<(), String> {
     if read_configured_inference_config().is_none() {
         *status.lock().await = SetupStatus::default();
-        return Err("Choose an inference source before starting OpenJarvis.".into());
+        return Err("Choose an inference source before starting AURIX.".into());
     }
     let b = backend.inner().clone();
     let s = status.inner().clone();
@@ -2212,7 +2212,7 @@ async fn submit_savings(
 // Cloud API key management
 // ---------------------------------------------------------------------------
 
-const SECURE_KEY_SERVICE: &str = "OpenJarvis Cloud Keys";
+const SECURE_KEY_SERVICE: &str = "AURIX Cloud Keys";
 // A first-run custom credential is kept in its own secure-storage slot until
 // the managed backend has passed every readiness gate.  In particular, do not
 // overwrite an existing <ENGINE>_API_KEY while setup can still be cancelled.
@@ -3441,7 +3441,7 @@ pub fn run() {
             let health = MenuItemBuilder::with_id("health", "Health: starting...")
                 .enabled(false)
                 .build(app)?;
-            let quit = MenuItemBuilder::with_id("quit", "Quit J.A.R.V.I.S.").build(app)?;
+            let quit = MenuItemBuilder::with_id("quit", "Quit AURIX").build(app)?;
 
             let menu = MenuBuilder::new(app)
                 .item(&show)
@@ -3453,7 +3453,7 @@ pub fn run() {
 
             let _tray = TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("J.A.R.V.I.S.")
+                .tooltip("AURIX")
                 .menu(&menu)
                 .on_menu_event(move |app, event| match event.id().as_ref() {
                     "show" => {
@@ -3539,7 +3539,7 @@ pub fn run() {
             get_overlay_conversation,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building OpenJarvis Desktop")
+        .expect("error while building AURIX")
         .run(move |_app, event| {
             if let tauri::RunEvent::ExitRequested { .. } = event {
                 let b = backend.clone();
@@ -3628,14 +3628,14 @@ mod tests {
 
     #[test]
     fn backend_clone_downloads_one_branch_into_the_target() {
-        let args = backend_clone_args("/home/me/JARVIS");
+        let args = backend_clone_args("/home/me/AURIX");
         assert_eq!(&args[..3], ["clone", "--depth", "1"]);
         let branch_at = args.iter().position(|a| a == "--branch").unwrap();
         assert_eq!(args[branch_at + 1], BACKEND_REPO_BRANCH);
         assert!(!BACKEND_REPO_BRANCH.is_empty());
         assert!(BACKEND_REPO_URL.starts_with("https://"));
         assert_eq!(args[args.len() - 2], BACKEND_REPO_URL);
-        assert_eq!(args.last().unwrap(), "/home/me/JARVIS");
+        assert_eq!(args.last().unwrap(), "/home/me/AURIX");
     }
 
     #[test]

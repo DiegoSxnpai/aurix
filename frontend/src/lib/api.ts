@@ -1,5 +1,4 @@
 import type { ModelInfo, SavingsData, ServerInfo } from '../types';
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase';
 import { serializeToolCallArguments } from './tool-call';
 import { timeZoneHeaders } from './timezone';
 
@@ -1052,44 +1051,6 @@ export async function fetchAgentTrace(agentId: string, traceId: string): Promise
 }
 
 // ---------------------------------------------------------------------------
-// Leaderboard savings submission (Supabase)
-// ---------------------------------------------------------------------------
-
-export interface SavingsSubmission {
-  anon_id: string;
-  display_name: string;
-  email: string;
-  total_calls: number;
-  total_tokens: number;
-  dollar_savings: number;
-  energy_wh_saved: number;
-  flops_saved: number;
-  token_counting_version?: number;
-}
-
-export async function submitSavings(data: SavingsSubmission): Promise<boolean> {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return false;
-  try {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/savings_entries?on_conflict=anon_id`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-          Prefer: 'resolution=merge-duplicates',
-        },
-        body: JSON.stringify(data),
-      },
-    );
-    return res.ok || res.status === 201 || res.status === 200;
-  } catch {
-    return false;
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Memory
 // ---------------------------------------------------------------------------
 
@@ -1137,7 +1098,7 @@ export async function getMemoryStats(): Promise<MemoryStats> {
   try {
     res = await apiFetch(`/v1/memory/stats`);
   } catch {
-    throw new Error('Could not reach the OpenJarvis API. Check the server status and API URL, then retry.');
+    throw new Error('Could not reach the AURIX backend. Check that it is running and the connection in Settings, then retry.');
   }
   if (!res.ok) {
     const detail = await memoryErrorDetail(res, 'Memory status request failed');
@@ -1174,6 +1135,33 @@ export async function indexMemoryPath(path: string): Promise<{ chunks_indexed: n
   });
   if (!res.ok) throw new Error(await memoryErrorDetail(res, 'Failed to index path'));
   return res.json();
+}
+
+export interface MemoryItem {
+  id: string;
+  content: string;
+  source: string;
+  metadata: Record<string, unknown>;
+  created_at: number;
+}
+
+/** Stored memories, newest first; `query` filters content and source. */
+export async function listMemoryItems(
+  query = '',
+  limit = 50,
+  offset = 0,
+): Promise<{ items: MemoryItem[]; total: number }> {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  if (query.trim()) params.set('q', query.trim());
+  const res = await apiFetch(`/v1/memory/items?${params}`);
+  if (!res.ok) throw new Error(await memoryErrorDetail(res, 'Could not list memories'));
+  const data = await res.json();
+  return { items: data.items ?? [], total: data.total ?? 0 };
+}
+
+export async function forgetMemory(id: string): Promise<void> {
+  const res = await apiFetch(`/v1/memory/items/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  if (!res.ok) throw new Error(await memoryErrorDetail(res, 'Could not forget this memory'));
 }
 
 export async function getMemoryConfig(): Promise<MemoryConfig> {

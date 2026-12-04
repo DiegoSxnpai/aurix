@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "JARVIS",
+  "productName": "AURIX",
   "version": "1.0.1",
-  "identifier": "com.jarvis.assistant",
+  "identifier": "com.aurix.assistant",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "J.A.R.V.I.S.",
+        "title": "AURIX",
         "width": 1440,
         "height": 900,
         "minWidth": 960,
@@ -21,7 +21,7 @@
         "fullscreen": false,
         "decorations": false,
         "transparent": false,
-        "backgroundColor": "#02060A",
+        "backgroundColor": "#07090C",
         "center": true
       }
     ],
@@ -42,8 +42,8 @@
       "icons/icon.png"
     ],
     "category": "Utility",
-    "shortDescription": "J.A.R.V.I.S. personal AI assistant",
-    "longDescription": "J.A.R.V.I.S. is a local-first personal AI assistant for Windows, built on OpenJarvis: a live HUD, voice conversation, memory, and computer control that always asks before it acts.",
+    "shortDescription": "AURIX personal AI assistant",
+    "longDescription": "AURIX is a local-first, voice-first personal AI assistant for Windows: conversation by voice and text, memory, agents and tools that always ask before they act.",
     "macOS": {
       "entitlements": "Entitlements.plist",
       "minimumSystemVersion": "10.15",
@@ -68,7 +68,7 @@
     "deep-link": {
       "desktop": {
         "schemes": [
-          "openjarvis"
+          "aurix"
         ]
       }
     }

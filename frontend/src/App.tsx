@@ -1,72 +1,49 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { Routes, Route } from 'react-router';
-import { Layout } from './components/Layout';
-import { HudPage } from './jarvis/HudPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { SettingsPage } from './pages/SettingsPage';
-import { GetStartedPage } from './pages/GetStartedPage';
-import { AgentsPage } from './pages/AgentsPage';
-import { DataSourcesPage } from './pages/DataSourcesPage';
-import { LogsPage } from './pages/LogsPage';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Navigate, Route, Routes } from 'react-router';
+import { Shell } from './aurix/shell/Shell';
+import { Home } from './aurix/screens/Home';
+import { Conversations } from './aurix/screens/Conversations';
+import { Memory } from './aurix/screens/Memory';
+import { Agents } from './aurix/screens/Agents';
+import { Tools } from './aurix/screens/Tools';
+import { System } from './aurix/screens/System';
+import { Activity } from './aurix/screens/Activity';
+import { Settings } from './aurix/screens/Settings';
+import { HostedSection } from './aurix/screens/Hosted';
 import { CommandPalette } from './components/CommandPalette';
 import { SetupScreen } from './components/SetupScreen';
 import { Toaster } from './components/ui/sonner';
-import { useAppStore } from './lib/store';
-import { fetchModels, fetchServerInfo, fetchSavings, submitSavings, isTauri } from './lib/api';
-import { OptInModal } from './components/OptInModal';
 import { UpdateChecker } from './components/Desktop/UpdateChecker';
-import { track, hashId } from './lib/analytics';
-import { offerAnalyticsChoice } from './lib/analytics-invitation';
+import { useAppStore } from './lib/store';
+
+// The two sections still hosted in their original layout load on demand.
+const AgentsPage = lazy(() => import('./pages/AgentsPage').then((m) => ({ default: m.AgentsPage })));
+const DataSourcesPage = lazy(() => import('./pages/DataSourcesPage').then((m) => ({ default: m.DataSourcesPage })));
+const hostedFallback = <div className="ax-skeleton" style={{ height: 240, margin: 40 }} />;
+import { fetchModels, fetchServerInfo, isTauri } from './lib/api';
 
 export default function App() {
   const [setupDone, setSetupDone] = useState(!isTauri());
-  const handleSetupReady = useCallback(() => {
-    setSetupDone(true);
-    // Only fire once per install — guard against setup screen re-appearing
-    // on reinstalls or dev reloads.
-    if (!localStorage.getItem('oj-setup-completed')) {
-      localStorage.setItem('oj-setup-completed', '1');
-      track('setup_completed', { preset: 'default' });
-    }
-  }, []);
-  const prevModelRef = useRef<string>('');
+  const handleSetupReady = useCallback(() => setSetupDone(true), []);
   const setModels = useAppStore((s) => s.setModels);
   const setModelsLoading = useAppStore((s) => s.setModelsLoading);
-  const selectedModel = useAppStore((s) => s.selectedModel);
   const setServerInfo = useAppStore((s) => s.setServerInfo);
-  const setSavings = useAppStore((s) => s.setSavings);
-  const settings = useAppStore((s) => s.settings);
   const commandPaletteOpen = useAppStore((s) => s.commandPaletteOpen);
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
-  const optInEnabled = useAppStore((s) => s.optInEnabled);
-  const optInDisplayName = useAppStore((s) => s.optInDisplayName);
-  const optInEmail = useAppStore((s) => s.optInEmail);
-  const optInAnonId = useAppStore((s) => s.optInAnonId);
-  const optInModalSeen = useAppStore((s) => s.optInModalSeen);
-  const optInModalOpen = useAppStore((s) => s.optInModalOpen);
-  const setOptInModalOpen = useAppStore((s) => s.setOptInModalOpen);
-  const markOptInModalSeen = useAppStore((s) => s.markOptInModalSeen);
-  const savings = useAppStore((s) => s.savings);
 
-  // Apply theme class to <html>
-  useEffect(() => {
-    // J.A.R.V.I.S. has a single dark look; the stored theme setting is ignored.
-    const root = document.documentElement;
-    root.classList.remove('light');
-    root.classList.add('dark');
-  }, []);
-
-  // Sync overlay conversations into the main app
+  // Conversations started in the desktop overlay join the main list when the
+  // window comes back into focus (no polling).
   const importOverlay = useAppStore((s) => s.importOverlayConversation);
   useEffect(() => {
     if (!isTauri()) return;
-    importOverlay();
-    const interval = setInterval(importOverlay, 5000);
-    return () => clearInterval(interval);
+    void importOverlay();
+    const onFocus = () => void importOverlay();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   }, [importOverlay]);
 
   // Wait for desktop setup so a startup request cannot clear the models
-  // SetupScreen loaded before handing off to chat.
+  // SetupScreen loaded before handing over.
   useEffect(() => {
     if (!setupDone) return;
     let cancelled = false;
@@ -75,138 +52,85 @@ export default function App() {
       .then((m) => {
         if (!cancelled) setModels(m);
       })
-      // Preserve models already loaded by setup if this refresh fails.
       .catch(() => {})
       .finally(() => {
         if (!cancelled) setModelsLoading(false);
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [setupDone, setModels, setModelsLoading]);
 
-  // Fetch server info
   useEffect(() => {
     if (!setupDone) return;
     fetchServerInfo().then(setServerInfo).catch(() => {});
   }, [setupDone, setServerInfo]);
 
-  // Poll savings and optionally share to Supabase
+  // Ctrl+K: the command palette (models, sections, actions).
   useEffect(() => {
-    const refresh = () =>
-      fetchSavings()
-        .then((data) => {
-          setSavings(data);
-          if (optInEnabled && optInDisplayName && data) {
-            const claudeEntry = data.per_provider.find(
-              (p) => p.provider === 'claude-fable-5',
-            );
-            const dollarSavings = claudeEntry ? claudeEntry.total_cost : 0;
-            const energySaved = data.per_provider.reduce(
-              (sum, p) => sum + (p.energy_wh || 0),
-              0,
-            );
-            const flopsSaved = data.per_provider.reduce(
-              (sum, p) => sum + (p.flops || 0),
-              0,
-            );
-            submitSavings({
-              anon_id: optInAnonId,
-              display_name: optInDisplayName,
-              email: optInEmail,
-              total_calls: data.total_calls,
-              total_tokens: data.total_tokens,
-              dollar_savings: dollarSavings,
-              energy_wh_saved: energySaved,
-              flops_saved: flopsSaved,
-              token_counting_version: data.token_counting_version ?? 1,
-            });
-          }
-        })
-        .catch(() => {});
-    refresh();
-    const interval = setInterval(refresh, 30000);
-    return () => clearInterval(interval);
-  }, [optInEnabled, optInDisplayName, optInEmail, optInAnonId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Wait for desktop setup before fetching identity or marking the dialog seen.
-  useEffect(() => offerAnalyticsChoice({
-    ready: setupDone,
-    sharingModalSeen: optInModalSeen,
-    open: () => setOptInModalOpen(true),
-    markSharingModalSeen: markOptInModalSeen,
-  }), [setupDone, optInModalSeen, setOptInModalOpen, markOptInModalSeen]);
-
-  // Fire model_changed when the user switches models. First mount is
-  // not a "change" — only emit when both prev and current are real and
-  // differ.
-  useEffect(() => {
-    const prev = prevModelRef.current;
-    const curr = selectedModel || '';
-    prevModelRef.current = curr;
-    if (!prev || !curr || prev === curr) return;
-    void (async () => {
-      const [fromHash, toHash] = await Promise.all([
-        hashId(prev),
-        hashId(curr),
-      ]);
-      track('model_changed', {
-        from_model_hash: fromHash,
-        to_model_hash: toHash,
-      });
-    })();
-  }, [selectedModel]);
-
-  // app_opened — one-shot per app launch, fires after analytics has had
-  // a chance to initialize. platform + version are super-properties
-  // registered in analytics.ts initAnalytics, so no per-call props needed.
-  useEffect(() => {
-    const t = setTimeout(() => {
-      track('app_opened', {});
-    }, 500);
-    return () => clearTimeout(t);
-  }, []);
-
-  const toggleSystemPanel = useAppStore((s) => s.toggleSystemPanel);
-
-  // Global keyboard shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setCommandPaletteOpen(!commandPaletteOpen);
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key === 'i') {
-        e.preventDefault();
-        toggleSystemPanel();
+        setCommandPaletteOpen(!useAppStore.getState().commandPaletteOpen);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [commandPaletteOpen, setCommandPaletteOpen, toggleSystemPanel]);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [setCommandPaletteOpen]);
 
-
-  if (!setupDone) {
-    return <SetupScreen onReady={handleSetupReady} />;
-  }
+  if (!setupDone) return <SetupScreen onReady={handleSetupReady} />;
 
   return (
     <>
       <UpdateChecker />
       <Routes>
-        <Route element={<Layout />}>
-          <Route index element={<HudPage />} />
-          <Route path="dashboard" element={<DashboardPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-          <Route path="get-started" element={<GetStartedPage />} />
-          <Route path="data-sources" element={<DataSourcesPage />} />
-          <Route path="agents" element={<AgentsPage />} />
-          <Route path="logs" element={<LogsPage />} />
+        <Route element={<Shell />}>
+          <Route index element={<Home />} />
+          <Route path="conversations" element={<Conversations />} />
+          <Route path="conversations/:id" element={<Conversations />} />
+          <Route path="memory" element={<Memory />} />
+          <Route path="agents" element={<Agents />} />
+          <Route
+            path="agents/advanced"
+            element={
+              <HostedSection
+                title="Agent workshop"
+                back={{ to: '/agents', label: 'Agents' }}
+                lede="Templates, messaging channels, learning and agent credentials. These tools keep their original layout until Milestone 4 rebuilds them."
+              >
+                <Suspense fallback={hostedFallback}>
+                  <AgentsPage />
+                </Suspense>
+              </HostedSection>
+            }
+          />
+          <Route path="tools" element={<Tools />} />
+          <Route
+            path="tools/sources"
+            element={
+              <HostedSection
+                title="Connect a source"
+                back={{ to: '/tools', label: 'Tools' }}
+                lede="Step-by-step connection for mail, calendars, documents and chat. This flow keeps its original layout until Milestone 4 rebuilds it."
+              >
+                <Suspense fallback={hostedFallback}>
+                  <DataSourcesPage />
+                </Suspense>
+              </HostedSection>
+            }
+          />
+          <Route path="system" element={<System />} />
+          <Route path="activity" element={<Activity />} />
+          <Route path="settings" element={<Settings />} />
+          {/* Addresses of the previous interface. */}
+          <Route path="dashboard" element={<Navigate to="/system" replace />} />
+          <Route path="logs" element={<Navigate to="/activity" replace />} />
+          <Route path="data-sources" element={<Navigate to="/tools/sources" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
       <Toaster position="bottom-right" />
       {commandPaletteOpen && <CommandPalette />}
-      {optInModalOpen && (
-        <OptInModal onClose={() => setOptInModalOpen(false)} />
-      )}
     </>
   );
 }

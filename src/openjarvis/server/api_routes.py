@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import (
     APIRouter,
     HTTPException,
+    Query,
     Request,
     Response,
     WebSocket,
@@ -267,6 +268,45 @@ def memory_search(req: MemorySearchRequest, request: Request):
         return {"results": items}
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
+
+
+@memory_router.get("/items")
+def memory_items(
+    request: Request,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    q: str = Query("", max_length=200),
+):
+    """List what is stored in memory, newest first (optionally filtered)."""
+    backend = _get_memory_backend(request)
+    if backend is None:
+        return {"items": [], "total": 0, "status": "not_configured"}
+    lister = getattr(backend, "list_documents", None)
+    if lister is None:
+        raise HTTPException(
+            status_code=501,
+            detail="This memory backend cannot list its contents.",
+        )
+    try:
+        items, total = lister(limit=limit, offset=offset, query=q)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+@memory_router.delete("/items/{doc_id}")
+def memory_forget(doc_id: str, request: Request):
+    """Delete one stored memory by id."""
+    backend = _get_memory_backend(request)
+    if backend is None:
+        raise HTTPException(status_code=503, detail="Memory is not configured")
+    try:
+        deleted = backend.delete(doc_id)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+    if not deleted:
+        raise HTTPException(status_code=404, detail="No memory with that id")
+    return {"status": "deleted", "id": doc_id}
 
 
 @memory_router.get("/stats")
@@ -1311,12 +1351,12 @@ def include_all_routes(app) -> None:
     from openjarvis.server.approval_routes import (
         router as approval_router,  # noqa: PLC0415
     )
-    from openjarvis.server.jarvis_routes import (
-        router as jarvis_router,  # noqa: PLC0415
+    from openjarvis.server.aurix_routes import (
+        router as aurix_router,  # noqa: PLC0415
     )
 
     app.include_router(approval_router)
-    app.include_router(jarvis_router)
+    app.include_router(aurix_router)
     app.include_router(agents_router)
     app.include_router(memory_router)
     app.include_router(traces_router)

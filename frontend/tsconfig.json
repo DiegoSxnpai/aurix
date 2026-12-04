@@ -21,5 +21,5 @@
     }
   },
   "include": ["src"],
-  "exclude": ["src/components/Desktop"]
+  "exclude": []
 }

@@ -145,6 +145,62 @@ class SQLiteMemory(MemoryBackend):
         )
         return results
 
+    def list_documents(
+        self, limit: int = 50, offset: int = 0, query: str = ""
+    ) -> tuple[list[dict[str, Any]], int]:
+        """Return stored documents, newest first, and the total that match.
+
+        Reads the database directly (read-only) so the user can see and manage
+        everything AURIX remembers. ``query`` filters by a case-insensitive
+        substring of the content or the source.
+        """
+        path = Path(self._db_path)
+        if not path.exists():
+            return [], 0
+        conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
+        try:
+            where = ""
+            params: list[Any] = []
+            if query.strip():
+                where = "WHERE content LIKE ? ESCAPE '\\' OR source LIKE ? ESCAPE '\\'"
+                needle = (
+                    query.strip()
+                    .replace("\\", "\\\\")
+                    .replace("%", "\\%")
+                    .replace("_", "\\_")
+                )
+                params = [f"%{needle}%", f"%{needle}%"]
+            try:
+                total = conn.execute(
+                    f"SELECT COUNT(*) FROM documents {where}", params
+                ).fetchone()[0]
+                rows = conn.execute(
+                    "SELECT id, content, source, metadata, created_at FROM documents "
+                    f"{where} ORDER BY created_at DESC LIMIT ? OFFSET ?",
+                    [*params, int(limit), int(offset)],
+                ).fetchall()
+            except sqlite3.OperationalError:
+                # The database exists but has no documents table yet.
+                return [], 0
+        finally:
+            conn.close()
+        items = []
+        for doc_id, content, source, meta, created_at in rows:
+            try:
+                metadata = json.loads(meta) if meta else {}
+            except (TypeError, ValueError):
+                metadata = {}
+            items.append(
+                {
+                    "id": doc_id,
+                    "content": content,
+                    "source": source or "",
+                    "metadata": metadata if isinstance(metadata, dict) else {},
+                    "created_at": float(created_at or 0),
+                }
+            )
+        return items, int(total)
+
     def delete(self, doc_id: str) -> bool:
         """Delete a document by id — always via Rust backend."""
         return self._rust_impl.delete(doc_id)

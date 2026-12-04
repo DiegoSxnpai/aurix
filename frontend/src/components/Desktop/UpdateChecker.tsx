@@ -5,7 +5,7 @@ type UpdateState = 'idle' | 'available' | 'downloading' | 'ready' | 'error';
 const CHECK_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
 
 /**
- * Self-update is off in the J.A.R.V.I.S. build. The updater feed and signing
+ * Self-update is off in the AURIX build. The updater feed and signing
  * key in tauri.conf.json belong to upstream OpenJarvis: following them would
  * replace this app with OpenJarvis. It comes back once this fork publishes
  * its own signed releases (see docs/jarvis/02-architecture-and-roadmap.md, M7).

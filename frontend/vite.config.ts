@@ -25,11 +25,11 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'J.A.R.V.I.S.',
-        short_name: 'JARVIS',
-        description: 'Personal AI assistant',
-        theme_color: '#02060A',
-        background_color: '#02060A',
+        name: 'AURIX',
+        short_name: 'AURIX',
+        description: 'Voice-first personal AI assistant',
+        theme_color: '#07090C',
+        background_color: '#07090C',
         display: 'standalone',
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
@@ -59,7 +59,6 @@ export default defineConfig({
               name: 'markdown',
               test: /node_modules[\\/](react-markdown|rehype-highlight|remark-gfm)[\\/]/,
             },
-            { name: 'charts', test: /node_modules[\\/]recharts[\\/]/ },
             { name: 'router', test: /node_modules[\\/]react-router[\\/]/ },
           ],
         },

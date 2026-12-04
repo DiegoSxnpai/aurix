@@ -1,0 +1,328 @@
+{
+  "states": {
+    "idle": {
+      "label": "Standing by",
+      "data_state": "idle",
+      "core": {
+        "renderer": "webgl2",
+        "particles": 6000,
+        "fps": 14,
+        "frameMs": 0.3000001907348633,
+        "cap": 30,
+        "running": true,
+        "state": "idle"
+      }
+    },
+    "listening": {
+      "label": "Listening",
+      "data_state": "listening",
+      "core": {
+        "renderer": "webgl2",
+        "particles": 6000,
+        "fps": 6,
+        "frameMs": 0.21428571428571427,
+        "cap": 60,
+        "running": true,
+        "state": "listening"
+      },
+      "raf_per_s": 15.0
+    },
+    "thinking_transcribing": {
+      "label": "Thinking",
+      "data_state": "thinking",
+      "core": {
+        "renderer": "webgl2",
+        "particles": 6000,
+        "fps": 14,
+        "frameMs": 0.2066668192545573,
+        "cap": 60,
+        "running": true,
+        "state": "thinking"
+      }
+    },
+    "thinking": {
+      "label": "Standing by",
+      "data_state": "idle",
+      "core": {
+        "renderer": "webgl2",
+        "particles": 6000,
+        "fps": 5,
+        "frameMs": 0.2200000762939453,
+        "cap": 60,
+        "running": true,
+        "state": "thinking"
+      }
+    },
+    "executing": {
+      "label": "Executing",
+      "data_state": "executing",
+      "core": {
+        "renderer": "webgl2",
+        "particles": 6000,
+        "fps": 13,
+        "frameMs": 0.1769231649545523,
+        "cap": 60,
+        "running": true,
+        "state": "executing"
+      }
+    },
+    "error": {
+      "label": "Error",
+      "data_state": "error",
+      "core": {
+        "renderer": "webgl2",
+        "particles": 6000,
+        "fps": 11,
+        "frameMs": 0.27272692593661224,
+        "cap": 30,
+        "running": true,
+        "state": "error"
+      }
+    },
+    "speaking_replayed": {
+      "label": "Responding",
+      "data_state": "speaking",
+      "core": {
+        "renderer": "webgl2",
+        "particles": 6000,
+        "fps": 13,
+        "frameMs": 0.46153831481933594,
+        "cap": 60,
+        "running": true,
+        "state": "speaking"
+      }
+    }
+  },
+  "screens": [
+    {
+      "name": "10-conversations",
+      "path": "/conversations",
+      "raf_per_s": 0.0
+    },
+    {
+      "name": "12-memory",
+      "path": "/memory",
+      "raf_per_s": 0.0
+    },
+    {
+      "name": "13-agents",
+      "path": "/agents",
+      "raf_per_s": 0.0
+    },
+    {
+      "name": "14-tools",
+      "path": "/tools",
+      "raf_per_s": 0.0
+    },
+    {
+      "name": "16-system",
+      "path": "/system",
+      "raf_per_s": 0.0
+    },
+    {
+      "name": "17-activity",
+      "path": "/activity",
+      "raf_per_s": 0.0
+    },
+    {
+      "name": "19-settings",
+      "path": "/settings",
+      "raf_per_s": 0.0
+    },
+    {
+      "name": "20-settings-voice",
+      "path": "/settings#voice",
+      "raf_per_s": 0.0
+    },
+    {
+      "name": "21-hosted-connect-source",
+      "path": "/tools/sources",
+      "raf_per_s": 0.0
+    },
+    {
+      "name": "22-hosted-agent-workshop",
+      "path": "/agents/advanced",
+      "raf_per_s": 0.0
+    }
+  ],
+  "notes": [
+    "responding not caught (reply arrived in one piece?): Page.wait_for_selector: Timeout 120000ms exceeded.\nCall log:\n  - waiting for locator(\".ax-home[data-state=\\\"speaking\\\"]\") to be visible\n",
+    "25-home-effects-minimal retaken separately after Minimal effects moved to three quarters of the window resolution."
+  ],
+  "idle_raf_per_s": 15.1,
+  "transcribed_turns": {
+    "version": 1,
+    "conversations": {
+      "mx9j87y8g2yu1c": {
+        "id": "mx9j87y8g2yu1c",
+        "title": "... ... ... ... ...",
+        "createdAt": 1796421919040,
+        "updatedAt": 1796421920472,
+        "model": "claude-haiku-5-5",
+        "messages": [
+          {
+            "id": "mx9j87ydlc72mn",
+            "role": "user",
+            "content": "... ... ... ... ...",
+            "timestamp": 1796421919045
+          },
+          {
+            "id": "mx9j87ye2hnp8v",
+            "role": "assistant",
+            "content": "Hi, I'm AURIX. Your message only had ellipses, so I'm not sure what you need. What can I help you with?",
+            "timestamp": 1796421919046,
+            "usage": {
+              "prompt_tokens": 854,
+              "completion_tokens": 142,
+              "total_tokens": 996
+            },
+            "telemetry": {
+              "engine": "multi",
+              "model_id": "claude-haiku-5-5",
+              "total_ms": 1426,
+              "ttft_ms": 1391,
+              "tokens_per_sec": 99.57924263674614,
+              "complexity_score": 0,
+              "complexity_tier": "trivial",
+              "suggested_max_tokens": 1024
+            }
+          }
+        ]
+      }
+    },
+    "activeId": "mx9j87y8g2yu1c"
+  },
+  "state_sequence": [
+    [
+      320,
+      "idle"
+    ],
+    [
+      23603,
+      "listening"
+    ],
+    [
+      28233,
+      "thinking"
+    ],
+    [
+      36411,
+      "idle"
+    ],
+    [
+      36437,
+      "thinking"
+    ],
+    [
+      37843,
+      "speaking"
+    ],
+    [
+      37850,
+      "idle"
+    ],
+    [
+      38228,
+      "thinking"
+    ],
+    [
+      39243,
+      "speaking"
+    ],
+    [
+      39248,
+      "idle"
+    ],
+    [
+      161974,
+      "thinking"
+    ],
+    [
+      163684,
+      "executing"
+    ],
+    [
+      165980,
+      "thinking"
+    ],
+    [
+      167381,
+      "executing"
+    ],
+    [
+      168881,
+      "thinking"
+    ],
+    [
+      171209,
+      "speaking"
+    ],
+    [
+      171214,
+      "idle"
+    ],
+    [
+      173962,
+      "thinking"
+    ],
+    [
+      173997,
+      "error"
+    ],
+    [
+      181983,
+      "idle"
+    ]
+  ],
+  "effects": {
+    "balanced": {
+      "renderer": "webgl2",
+      "particles": 3200,
+      "fps": 15,
+      "frameMs": 0.4933330535888672,
+      "cap": 30,
+      "running": true,
+      "state": "idle"
+    },
+    "minimal": {
+      "renderer": "webgl2",
+      "particles": 1200,
+      "fps": 21,
+      "frameMs": 0.2045,
+      "cap": 30,
+      "running": true,
+      "state": "idle",
+      "retaken": "after Minimal moved to three quarters resolution"
+    }
+  },
+  "reduced_motion": {
+    "core": {
+      "renderer": "webgl2",
+      "particles": 6000,
+      "fps": 0,
+      "frameMs": 0.5000009536743164,
+      "cap": 0,
+      "running": false,
+      "state": "idle"
+    },
+    "raf_per_s": 0.0
+  },
+  "hidden": {
+    "core": {
+      "renderer": "webgl2",
+      "particles": 6000,
+      "fps": 0,
+      "frameMs": 0.2833334604899089,
+      "cap": 30,
+      "running": false,
+      "state": "idle"
+    },
+    "raf_per_s": 0.0
+  },
+  "page_errors": [
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+  ]
+}

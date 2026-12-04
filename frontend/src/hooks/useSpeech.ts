@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { transcribeAudio, fetchSpeechHealth } from '../lib/api';
-import { useJarvisStore } from '../jarvis/state';
+import { useAurixStore } from '../aurix/state/core';
 
 export type SpeechState = 'idle' | 'recording' | 'transcribing';
 
@@ -12,15 +12,15 @@ export function useSpeech() {
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
 
-  // The HUD core follows the microphone: publish every phase (and the live
+  // The AURIX Core follows the microphone: publish every phase (and the live
   // stream while recording) to the shared signal store.
   const setState = useCallback((phase: SpeechState, stream?: MediaStream | null) => {
     setLocalState(phase);
-    useJarvisStore.getState().setSpeech(phase, stream);
+    useAurixStore.getState().setSpeech(phase, stream);
   }, []);
   const setError = useCallback((message: string | null) => {
     setLocalError(message);
-    if (message) useJarvisStore.getState().reportError(message, 'speech');
+    if (message) useAurixStore.getState().reportError(message, 'speech');
   }, []);
 
   // Check if speech backend is available on mount
@@ -40,7 +40,7 @@ export function useSpeech() {
       }
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
-      if (useJarvisStore.getState().speech !== 'idle') useJarvisStore.getState().setSpeech('idle');
+      if (useAurixStore.getState().speech !== 'idle') useAurixStore.getState().setSpeech('idle');
     };
   }, []);
 
